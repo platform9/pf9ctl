@@ -62,13 +62,23 @@ func (r *RemoteExecutor) RunCommandWait(command string) string {
 	return o
 }
 
+// sudoArgs returns sudo's arguments for running name with args. The proxy URL is
+// always in sudo's environment (cmd.Env); see ssh.ProxyViaEnv for -E.
+func (c LocalExecutor) sudoArgs(name string, args []string) []string {
+	var prefix []string
+	if c.ProxyUrl != "" {
+		if ssh.ProxyViaEnv {
+			prefix = []string{"-E", "-H"}
+		} else {
+			prefix = []string{httpsProxy + "=" + c.ProxyUrl}
+		}
+	}
+	return append(append(prefix, name), args...)
+}
+
 // Run runs a command locally returning just success or failure
 func (c LocalExecutor) Run(name string, args ...string) error {
-	if c.ProxyUrl != "" {
-		args = append([]string{httpsProxy + "=" + c.ProxyUrl, name}, args...)
-	} else {
-		args = append([]string{name}, args...)
-	}
+	args = c.sudoArgs(name, args)
 	cmd := exec.Command("sudo", args...)
 	cmd.Env = append(cmd.Env, httpsProxy+"="+c.ProxyUrl)
 	cmd.Env = append(cmd.Env, env_path+"="+os.Getenv("PATH"))
@@ -77,11 +87,7 @@ func (c LocalExecutor) Run(name string, args ...string) error {
 
 // RunWithStdout runs a command locally returning stdout and err
 func (c LocalExecutor) RunWithStdout(name string, args ...string) (string, error) {
-	if c.ProxyUrl != "" {
-		args = append([]string{httpsProxy + "=" + c.ProxyUrl, name}, args...)
-	} else {
-		args = append([]string{name}, args...)
-	}
+	args = c.sudoArgs(name, args)
 	cmd := exec.Command("sudo", args...)
 	cmd.Env = append(cmd.Env, httpsProxy+"="+c.ProxyUrl)
 	cmd.Env = append(cmd.Env, env_path+"="+os.Getenv("PATH"))
@@ -107,11 +113,7 @@ func (c LocalExecutor) RunWithStdout(name string, args ...string) (string, error
 
 // RunWithProgressBar runs a command locally displaying the progress status along with stdout and err
 func (c LocalExecutor) RunWithProgressStages(name string, args ...string) (string, error) {
-	if c.ProxyUrl != "" {
-		args = append([]string{httpsProxy + "=" + c.ProxyUrl, name}, args...)
-	} else {
-		args = append([]string{name}, args...)
-	}
+	args = c.sudoArgs(name, args)
 	cmd := exec.Command("sudo", args...)
 	cmd.Env = append(cmd.Env, httpsProxy+"="+c.ProxyUrl)
 	cmd.Env = append(cmd.Env, env_path+"="+os.Getenv("PATH"))
@@ -258,7 +260,8 @@ func (r *RemoteExecutor) RunWithStdout(name string, args ...string) (string, err
 	for _, arg := range args {
 		cmd = fmt.Sprintf("%s \"%s\"", cmd, arg)
 	}
-	if r.proxyURL != "" {
+	// With ProxyViaEnv the ssh client passes the proxy to sudo instead.
+	if r.proxyURL != "" && !ssh.ProxyViaEnv {
 		cmd = fmt.Sprintf("%s=%s %s", httpsProxy, r.proxyURL, cmd)
 	}
 	stdout, stderr, err := r.Client.RunCommand(cmd)
