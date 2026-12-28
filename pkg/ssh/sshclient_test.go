@@ -24,3 +24,12 @@ func TestSudoCommand(t *testing.T) {
 		}
 	}
 }
+
+// The sudo check runs "sudo -l", which fails if -E or -H is added.
+func TestSudoCommandOption(t *testing.T) {
+	defer func() { ProxyViaEnv = false }()
+	ProxyViaEnv = true
+	if got, want := sudoCommand("-l", "http://p:3128"), "https_proxy=http://p:3128 sudo -l"; got != want {
+		t.Errorf("got %q, want %q", got, want)
+	}
+}

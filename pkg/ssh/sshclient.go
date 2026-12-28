@@ -11,6 +11,7 @@ import (
 	"io"
 	"io/ioutil"
 	"os"
+	"strings"
 
 	"github.com/pkg/sftp"
 	"go.uber.org/zap"
@@ -80,6 +81,12 @@ func NewClient(host string, port int, username string, privateKey []byte, passwo
 	}, nil
 }
 
+// IsSudoOption reports whether cmd is an option for sudo itself, such as the
+// "-l" of the sudo check, and not a command. sudo rejects "sudo -E -H -l".
+func IsSudoOption(cmd string) bool {
+	return strings.HasPrefix(cmd, "-")
+}
+
 // sudoCommand returns the shell command line that runs cmd on the remote host.
 func sudoCommand(cmd, proxyURL string) string {
 	// Prepend sudo if runAsSudo set to true
@@ -87,7 +94,10 @@ func sudoCommand(cmd, proxyURL string) string {
 		sudo := "sudo"
 		if ProxyViaEnv && proxyURL != "" {
 			// -H: root's HOME, as without -E.
-			sudo = fmt.Sprintf("https_proxy=%s sudo -E -H", proxyURL)
+			sudo = fmt.Sprintf("https_proxy=%s sudo", proxyURL)
+			if !IsSudoOption(cmd) {
+				sudo += " -E -H"
+			}
 		}
 		// Prepend Sudo and add if Password is required to access Sudo
 		if SudoPassword != "" {

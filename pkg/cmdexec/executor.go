@@ -68,7 +68,9 @@ func (c LocalExecutor) sudoArgs(name string, args []string) []string {
 	var prefix []string
 	if c.ProxyUrl != "" {
 		if ssh.ProxyViaEnv {
-			prefix = []string{"-E", "-H"}
+			if !ssh.IsSudoOption(name) {
+				prefix = []string{"-E", "-H"}
+			}
 		} else {
 			prefix = []string{httpsProxy + "=" + c.ProxyUrl}
 		}
