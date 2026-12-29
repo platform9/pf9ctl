@@ -15,8 +15,8 @@ func TestSudoCommand(t *testing.T) {
 		{false, "", proxy, "https_proxy=" + proxy + " sudo id"},
 		{false, "pw", proxy, "https_proxy=" + proxy + " echo pw | sudo -S su ; sudo id"},
 		{true, "", "", "sudo id"},
-		{true, "", proxy, "https_proxy=" + proxy + " sudo -E -H id"},
-		{true, "pw", proxy, "echo pw | sudo -S su ; https_proxy=" + proxy + " sudo -E -H id"},
+		{true, "", proxy, `env -i PATH="$PATH" https_proxy=` + proxy + " sudo -E -H id"},
+		{true, "pw", proxy, `echo pw | sudo -S su ; env -i PATH="$PATH" https_proxy=` + proxy + " sudo -E -H id"},
 	} {
 		ProxyViaEnv, SudoPassword = tc.viaEnv, tc.sudoPass
 		if got := sudoCommand("id", tc.url); got != tc.want {
@@ -29,7 +29,7 @@ func TestSudoCommand(t *testing.T) {
 func TestSudoCommandOption(t *testing.T) {
 	defer func() { ProxyViaEnv = false }()
 	ProxyViaEnv = true
-	if got, want := sudoCommand("-l", "http://p:3128"), "https_proxy=http://p:3128 sudo -l"; got != want {
+	if got, want := sudoCommand("-l", "http://p:3128"), `env -i PATH="$PATH" https_proxy=http://p:3128 sudo -l`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }

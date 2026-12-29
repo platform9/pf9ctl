@@ -93,8 +93,11 @@ func sudoCommand(cmd, proxyURL string) string {
 	if runAsSudo {
 		sudo := "sudo"
 		if ProxyViaEnv && proxyURL != "" {
+			// env -i: -E would otherwise hand root the SSH user's whole
+			// environment (PYTHONPATH, http_proxy, ...). Not
+			// --preserve-env=https_proxy: sudo logs variables passed that way.
 			// -H: root's HOME, as without -E.
-			sudo = fmt.Sprintf("https_proxy=%s sudo", proxyURL)
+			sudo = fmt.Sprintf(`env -i PATH="$PATH" https_proxy=%s sudo`, proxyURL)
 			if !IsSudoOption(cmd) {
 				sudo += " -E -H"
 			}
